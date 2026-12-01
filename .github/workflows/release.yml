@@ -1,9 +1,9 @@
-name: Release (тег → exe в Releases)
+name: Release
 
 on:
   push:
     tags:
-      - 'v*'   # срабатывает на v0.2, v1.0 и т.д.
+      - "v*"
 
 jobs:
   release:
@@ -12,24 +12,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
 
-      - uses: actions/cache@v4
+      - name: Cache Cargo
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
 
-      - name: Сборка
+      - name: Build
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Создать Release и загрузить exe
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          name: Lumen ${{ github.ref_name }}
           files: target/x86_64-pc-windows-msvc/release/lumen.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
