@@ -5,7 +5,7 @@ use eframe::egui::{vec2, Vec2};
 use serde::{Deserialize, Serialize};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-#[derive(Clone, Default)]
+#[derive(Clone, PartialEq, Default)]
 pub struct Geometry {
     pub verts: Vec<Vec2>,
     pub tris: Vec<u32>,
@@ -13,7 +13,7 @@ pub struct Geometry {
     pub half: Vec2,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct ParamInfo {
     pub label: &'static str,
     pub min: f32,
