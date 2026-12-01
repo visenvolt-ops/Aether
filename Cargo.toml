@@ -1,0 +1,18 @@
+[package]
+name = "lumen"
+version = "0.2.0"
+edition = "2021"
+description = "Lumen — редактор motion-графики на Rust"
+
+[dependencies]
+eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.14"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
