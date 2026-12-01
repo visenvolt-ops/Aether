@@ -90,8 +90,12 @@ pub fn paint_icon(p: &Painter, c: Pos2, s: f32, icon: Icon, col: Color32) {
         Icon::Lock(locked) => {
             p.rect_filled(Rect::from_center_size(pos2(c.x,c.y+s*0.3),vec2(s*1.4,s*1.0)),2.0,col);
             let arc_st = Stroke::new(1.6,col);
-            p.arc_to([pos2(c.x-s*0.5,c.y-s*0.3),pos2(c.x+s*0.5,c.y-s*0.3)],
-                s*0.6, if locked { -0.3 } else { 0.3 }, arc_st);
+            let rise = if locked { 0.6 } else { 0.3 };
+            let pts: Vec<Pos2> = (0..=12).map(|i| {
+                let a = std::f32::consts::PI * i as f32 / 12.0;
+                pos2(c.x + s*0.5*a.cos(), c.y - s*0.3 - s*rise*a.sin())
+            }).collect();
+            p.add(Shape::line(pts, arc_st));
         }
         Icon::Link => {
             p.line_segment([pos2(c.x-s,c.y),pos2(c.x+s,c.y)],st);
