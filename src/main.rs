@@ -14,7 +14,7 @@ mod undo;
 use anim::{Ease, Keyframe};
 use eframe::egui::{
     self, pos2, vec2, Align, Align2, Color32, FontId, Frame, Key, Layout,
-    Mesh, Modifiers, Painter, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, Vec2,
+    Mesh, Painter, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, Vec2,
 };
 use effects::BlendMode;
 use model::*;
@@ -417,8 +417,8 @@ impl App {
 
     fn inspector_props(&mut self, ui: &mut Ui) {
         let Some(id) = self.sel else { return; };
-        let Some(l) = self.scene.layer_by_id_mut(id) else { return; };
         let (t, ease, dur) = (self.time, self.ease, self.scene.duration);
+        let Some(l) = self.scene.layer_by_id_mut(id) else { return; };
 
         section(ui, "Трансформ");
         ui.horizontal(|ui| { ui.label("Имя"); ui.text_edit_singleline(&mut l.name); });
@@ -495,7 +495,7 @@ impl App {
 
         section(ui, "Режим смешивания");
         egui::ComboBox::from_id_source("blend").selected_text(fx.blend.name()).show_ui(ui, |ui| {
-            for b in BlendMode::ALL { ui.selectable_value(&mut fx.blend, b, b.name()); }
+            for b in BlendMode::ALL { ui.selectable_value(&mut fx.blend, b.clone(), b.name()); }
         });
 
         section(ui, "Скорость времени");
