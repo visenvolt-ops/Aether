@@ -22,22 +22,22 @@ use shapes::{Cat, Geometry, PRESETS};
 use std::f32::consts::FRAC_PI_2;
 use ui_kit::*;
 
-// ═══════════════════ инструменты ═══════════════════
+// Tools
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tool { Select, Pen, Hand }
 
-// ═══════════════════ правая панель ═══════════════════
+// Inspector tabs
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum InspTab { Props, Effects, Nodes }
 
-// ═══════════════════ рукоятка трансформа ═══════════════════
+// Canvas handles
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Handle { None, Move, ResizeTL, ResizeTR, ResizeBR, ResizeBL, Rotate }
 
-// ═══════════════════ приложение ═══════════════════
+// Application state
 
 struct App {
     scene: model::Scene,
@@ -56,13 +56,9 @@ struct App {
     history: undo::History,
     next_id: u64,
     next_color: usize,
-    // Pen tool
     pen_layer_id: Option<u64>,
-    // Сообщение об ошибке (сохранение/загрузка)
     status: String,
-    // Режим отображения сетки
     show_grid: bool,
-    // Figma-like: multi-selection
     multi_sel: Vec<u64>,
 }
 
@@ -111,7 +107,6 @@ impl App {
     fn demo(&mut self) {
         let dur = self.scene.duration;
         let cs = self.scene.canvas_size;
-        // Звезда
         let pr = &PRESETS[PRESETS.iter().position(|p| p.name=="Звезда 5").unwrap()];
         let id = self.gen_id(); let c = self.col();
         let mut l = Layer::new_shape(pr, "Звезда".into(), cs*0.5, c, dur, id);
@@ -119,7 +114,6 @@ impl App {
         l.tracks[P_X].keys = vec![Keyframe{t:0.0,v:420.0,ease:Ease::InOut},Keyframe{t:4.0,v:1500.0,ease:Ease::InOut}];
         l.tracks[P_ROT].keys = vec![Keyframe{t:0.0,v:0.0,ease:Ease::Linear},Keyframe{t:4.0,v:360.0,ease:Ease::Linear}];
         self.scene.layers.push(l);
-        // Сердце
         let pr = &PRESETS[PRESETS.iter().position(|p| p.name=="Сердце").unwrap()];
         let id = self.gen_id(); let c = self.col();
         let mut l = Layer::new_shape(pr, "Сердце".into(), vec2(cs.x*0.5, 300.0), c, dur, id);
@@ -130,7 +124,6 @@ impl App {
             ];
         }
         self.scene.layers.push(l);
-        // Шестерня
         let pr = &PRESETS[PRESETS.iter().position(|p| p.name=="Шестерня 12").unwrap()];
         let id = self.gen_id(); let c = self.col();
         let mut l = Layer::new_shape(pr, "Шестерня".into(), vec2(cs.x*0.75, cs.y*0.7), c, dur, id);
@@ -200,7 +193,7 @@ impl App {
         self.pen_layer_id = Some(id);
     }
 
-    // ═══ обновление ═══
+    // Update
 
     fn advance(&mut self, ctx: &egui::Context) {
         if self.playing {
@@ -274,7 +267,7 @@ impl App {
         }
     }
 
-    // ═══ панели ═══
+    // Panels
 
     fn top_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("top").exact_height(44.0).frame(Frame::none()).show(ctx, |ui| {
@@ -672,7 +665,7 @@ impl App {
         });
     }
 
-    // ═══ холст ═══
+    // Canvas
 
     fn canvas(&mut self, ctx: &egui::Context) {
         egui::CentralPanel::default().frame(Frame::none().fill(rgb(12,15,20))).show(ctx, |ui| {
@@ -919,7 +912,7 @@ impl eframe::App for App {
     }
 }
 
-// ═══ рисование ═══
+// Drawing
 
 fn draw_layer(p: &Painter, l: &Layer, t: f32, origin: Pos2, zoom: f32) {
     let op = l.value(P_OP,t).clamp(0.0,1.0);
