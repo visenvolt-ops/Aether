@@ -20,6 +20,7 @@ use effects::BlendMode;
 use model::*;
 use shapes::{Cat, Geometry, PRESETS};
 use std::f32::consts::FRAC_PI_2;
+use std::collections::HashMap;
 use ui_kit::*;
 
 // Tools
@@ -60,6 +61,8 @@ struct App {
     status: String,
     show_grid: bool,
     multi_sel: Vec<u64>,
+    textures: HashMap<u64, egui::TextureHandle>,
+    raster_tool: u8,
 }
 
 const PALETTE: [(u8,u8,u8); 6] = [(0,150,255),(255,90,40),(50,200,90),(250,195,30),(180,70,240),(240,50,110)];
@@ -91,6 +94,8 @@ impl App {
             status: String::new(),
             show_grid: true,
             multi_sel: Vec::new(),
+            textures: HashMap::new(),
+            raster_tool: 0,
         };
         a
     }
@@ -165,6 +170,83 @@ impl App {
         self.pen_layer_id = Some(id);
     }
 
+
+    fn add_raster_layer(&mut self, width: u32, height: u32, rgba: Vec<u8>, name: String) {
+        if width == 0 || height == 0 || width > 8192 || height > 8192 || width as u64 * height as u64 > 32_000_000 || rgba.len() != (width as usize * height as usize * 4) {
+            self.status = "Недопустимый размер изображения".into();
+            return;
+        }
+        self.snapshot();
+        let id = self.gen_id();
+        let mut layer = Layer::new_shape(&PRESETS[0], name, self.scene.canvas_size * 0.5,
+            Color32::WHITE, self.scene.duration, id);
+        layer.name = format!("{} {}", layer.name, self.scene.layers.len() + 1);
+        layer.base[P_W] = width as f32;
+        layer.base[P_H] = height as f32;
+        layer.geo = Geometry {
+            verts: vec![vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,1.0)],
+            tris: vec![0,1,2,0,2,3],
+            outlines: vec![vec![vec2(-1.0,-1.0),vec2(1.0,-1.0),vec2(1.0,1.0),vec2(-1.0,1.0)]],
+            half: vec2(1.0,1.0),
+        };
+        layer.raster = Some(RasterImage { width, height, rgba });
+        self.scene.layers.push(layer);
+        self.sel = Some(id);
+        self.multi_sel.clear();
+        self.textures.remove(&id);
+        self.raster_tool = 0;
+    }
+
+    fn import_raster(&mut self) {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Изображения", &["png","jpg","jpeg","webp"])
+            .pick_file()
+        {
+            match std::fs::read(&path).map_err(|e| e.to_string())
+                .and_then(|bytes| image::load_from_memory(&bytes).map_err(|e| e.to_string()))
+            {
+                Ok(img) => {
+                    let img = img.to_rgba8();
+                    let (w,h) = img.dimensions();
+                    self.add_raster_layer(w,h,img.into_raw(),path.file_stem().and_then(|s|s.to_str()).unwrap_or("Изображение").to_string());
+                    self.status = format!("Импортировано: {}×{}",w,h);
+                }
+                Err(e) => self.status = format!("Ошибка импорта: {}",e),
+            }
+        }
+    }
+
+    fn new_raster(&mut self) {
+        let w = 1024u32;
+        let h = 1024u32;
+        self.add_raster_layer(w,h,vec![0; (w*h*4) as usize],"Холст".into());
+        self.status = "Создан прозрачный холст 1024×1024".into();
+    }
+
+    fn export_raster(&mut self) {
+        let Some(id) = self.sel else { self.status = "Сначала выберите растровый слой".into(); return; };
+        let Some(layer) = self.scene.layer_by_id(id) else { return; };
+        let Some(data) = layer.raster.as_ref() else { self.status = "Выбранный слой не является изображением".into(); return; };
+        let Some(path) = rfd::FileDialog::new().set_file_name("image.png")
+            .add_filter("PNG", &["png"]).add_filter("JPEG", &["jpg","jpeg"]).save_file() else { return; };
+        let format = match path.extension().and_then(|s|s.to_str()).unwrap_or("png").to_ascii_lowercase().as_str() {
+            "jpg" | "jpeg" => image::ImageFormat::Jpeg,
+            _ => image::ImageFormat::Png,
+        };
+        let Some(buffer) = image::RgbaImage::from_raw(data.width,data.height,data.rgba.clone()) else {
+            self.status = "Повреждены данные изображения".into(); return;
+        };
+        let result = if format == image::ImageFormat::Jpeg {
+            image::DynamicImage::ImageRgba8(buffer).to_rgb8().save_with_format(&path,format)
+        } else {
+            buffer.save_with_format(&path,format)
+        };
+        match result {
+            Ok(_) => self.status = format!("Экспортировано: {}",path.display()),
+            Err(e) => self.status = format!("Ошибка экспорта: {}",e),
+        }
+    }
+
     // Update
 
     fn advance(&mut self, ctx: &egui::Context) {
@@ -200,6 +282,7 @@ impl App {
 
     fn undo_action(&mut self) {
         if let Some(s) = self.history.undo(&self.scene) {
+            self.textures.clear();
             self.scene = s;
             for l in self.scene.layers.iter_mut() { l.rebuild_geo(); }
             self.sel = None;
@@ -208,6 +291,7 @@ impl App {
 
     fn redo_action(&mut self) {
         if let Some(s) = self.history.redo(&self.scene) {
+            self.textures.clear();
             self.scene = s;
             for l in self.scene.layers.iter_mut() { l.rebuild_geo(); }
             self.sel = None;
@@ -233,7 +317,7 @@ impl App {
             .pick_file()
         {
             match project::load(&path) {
-                Ok(s) => { self.snapshot(); self.scene = s; self.sel = None; self.status = "Загружено".into(); }
+                Ok(s) => { self.snapshot(); self.textures.clear(); self.scene = s; self.sel = None; self.status = "Загружено".into(); }
                 Err(e) => { self.status = format!("Ошибка: {}",e); }
             }
         }
@@ -254,6 +338,10 @@ impl App {
                 ui.menu_button("Файл", |ui| {
                     if ui.button("Открыть… (Ctrl+O)").clicked() { self.load_project(); ui.close_menu(); }
                     if ui.button("Сохранить… (Ctrl+S)").clicked() { self.save_project(false); ui.close_menu(); }
+                    ui.separator();
+                    if ui.button("Импортировать изображение…").clicked() { self.import_raster(); ui.close_menu(); }
+                    if ui.button("Новый растровый холст").clicked() { self.new_raster(); ui.close_menu(); }
+                    if ui.button("Экспортировать выбранный слой…").clicked() { self.export_raster(); ui.close_menu(); }
                 });
                 ui.menu_button("Правка", |ui| {
                     let can_u = self.history.can_undo(); let can_r = self.history.can_redo();
@@ -280,6 +368,8 @@ impl App {
                         if t == Tool::Pen && self.pen_layer_id.is_none() { self.start_pen_path(); }
                     }
                 }
+                if text_button(ui, "Кисть", self.raster_tool==1).on_hover_text("Рисование по выбранному растровому слою").clicked() { self.raster_tool = if self.raster_tool==1 {0} else {1}; }
+                if text_button(ui, "Ластик", self.raster_tool==2).on_hover_text("Стирание пикселей выбранного растрового слоя").clicked() { self.raster_tool = if self.raster_tool==2 {0} else {2}; }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.add_space(14.0);
                     if !self.status.is_empty() {
@@ -670,6 +760,17 @@ impl App {
                 while y<=cs.y { clip.line_segment([to_screen(vec2(0.0,y)),to_screen(vec2(cs.x,y))],Stroke::new(1.0,gc)); y+=step; }
             }
 
+            // Обновляем GPU-текстуры только для новых/изменённых растровых слоёв.
+            for l in &self.scene.layers {
+                if let Some(img) = &l.raster {
+                    if !self.textures.contains_key(&l.id) {
+                        let color = egui::ColorImage::from_rgba_unmultiplied([img.width as usize,img.height as usize], &img.rgba);
+                        let tex = ctx.load_texture(format!("raster-{}",l.id), color, egui::TextureOptions::LINEAR);
+                        self.textures.insert(l.id,tex);
+                    }
+                }
+            }
+
             // слои
             let clip = painter.with_clip_rect(frame);
             for l in &self.scene.layers {
@@ -693,7 +794,13 @@ impl App {
                         draw_layer_scaled(&clip, l, self.time, origin, zoom, 1.0+r/150.0, gc);
                     }
                 }
-                draw_layer(&clip, l, self.time, origin, zoom);
+                if l.raster.is_some() {
+                    if let Some(tex) = self.textures.get(&l.id) {
+                        draw_raster(&clip,l,self.time,origin,zoom,tex);
+                    }
+                } else {
+                    draw_layer(&clip, l, self.time, origin, zoom);
+                }
             }
             if self.scene.layers.is_empty() {
                 painter.text(frame.center(), Align2::CENTER_CENTER, "Выберите фигуру в библиотеке слева",
@@ -727,6 +834,26 @@ impl App {
 
             // взаимодействие
             let ptr = resp.interact_pointer_pos();
+
+            // Кисть и ластик работают непосредственно с пикселями выбранного растрового слоя.
+            if self.raster_tool != 0 {
+                if resp.drag_started() { self.snapshot(); }
+                if resp.dragged() {
+                    if let (Some(id),Some(pp)) = (self.sel,ptr) {
+                        if let Some(layer) = self.scene.layer_by_id_mut(id) {
+                            let xf = Xf::at(layer,self.time);
+                            if let Some(img) = layer.raster.as_mut() {
+                                let local = xf.to_local(to_canvas(pp));
+                                let px = ((local.x / xf.w + 0.5) * img.width as f32) as i32;
+                                let py = ((local.y / xf.h + 0.5) * img.height as f32) as i32;
+                                paint_pixels(img,px,py,14,self.raster_tool==2);
+                                self.textures.remove(&id);
+                            }
+                        }
+                    }
+                }
+                return;
+            }
 
             // Pen tool — добавление узлов
             if self.tool == Tool::Pen {
@@ -885,6 +1012,43 @@ impl eframe::App for App {
 }
 
 // Drawing
+
+
+fn draw_raster(p: &Painter, l: &Layer, t: f32, origin: Pos2, zoom: f32, tex: &egui::TextureHandle) {
+    let op = l.value(P_OP,t).clamp(0.0,1.0);
+    if op <= 0.001 { return; }
+    let xf = Xf::at(l,t);
+    let map = |v: Vec2| {
+        let c = xf.to_canvas(v);
+        pos2(origin.x+c.x*zoom,origin.y+c.y*zoom)
+    };
+    let mut mesh = Mesh::with_texture(tex.id());
+    let tint = Color32::from_white_alpha((op*255.0) as u8);
+    mesh.colored_vertex(map(vec2(-xf.w*0.5,-xf.h*0.5)),tint);
+    mesh.colored_vertex(map(vec2( xf.w*0.5,-xf.h*0.5)),tint);
+    mesh.colored_vertex(map(vec2( xf.w*0.5, xf.h*0.5)),tint);
+    mesh.colored_vertex(map(vec2(-xf.w*0.5, xf.h*0.5)),tint);
+    mesh.add_triangle(0,1,2); mesh.add_triangle(0,2,3);
+    mesh.vertices[0].uv = egui::pos2(0.0,0.0);
+    mesh.vertices[1].uv = egui::pos2(1.0,0.0);
+    mesh.vertices[2].uv = egui::pos2(1.0,1.0);
+    mesh.vertices[3].uv = egui::pos2(0.0,1.0);
+    p.add(Shape::mesh(mesh));
+}
+
+fn paint_pixels(img: &mut RasterImage, cx: i32, cy: i32, radius: i32, erase: bool) {
+    let r2 = radius*radius;
+    for y in (cy-radius).max(0)..=(cy+radius).min(img.height as i32-1) {
+        for x in (cx-radius).max(0)..=(cx+radius).min(img.width as i32-1) {
+            let dx=x-cx; let dy=y-cy;
+            if dx*dx+dy*dy > r2 { continue; }
+            let i=((y as usize*img.width as usize+x as usize)*4) as usize;
+            if erase { img.rgba[i+3]=0; }
+            else { img.rgba[i]=20; img.rgba[i+1]=20; img.rgba[i+2]=24; img.rgba[i+3]=255; }
+        }
+    }
+}
+
 
 fn draw_layer(p: &Painter, l: &Layer, t: f32, origin: Pos2, zoom: f32) {
     let op = l.value(P_OP,t).clamp(0.0,1.0);
