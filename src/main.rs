@@ -236,7 +236,12 @@ impl App {
         let Some(buffer) = image::RgbaImage::from_raw(data.width,data.height,data.rgba.clone()) else {
             self.status = "Повреждены данные изображения".into(); return;
         };
-        match buffer.save_with_format(&path,format) {
+        let result = if format == image::ImageFormat::Jpeg {
+            image::DynamicImage::ImageRgba8(buffer).to_rgb8().save_with_format(&path,format)
+        } else {
+            buffer.save_with_format(&path,format)
+        };
+        match result {
             Ok(_) => self.status = format!("Экспортировано: {}",path.display()),
             Err(e) => self.status = format!("Ошибка экспорта: {}",e),
         }
