@@ -79,6 +79,13 @@ pub enum LayerKind {
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct RasterImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct Layer {
     pub id: u64,
     pub name: String,
@@ -102,6 +109,8 @@ pub struct Layer {
     pub effects: Effects,
     pub children: Vec<Layer>,   // для GroupLayer
     pub comp_id: u64,           // для Comp
+    #[serde(default)]
+    pub raster: Option<RasterImage>,
 }
 
 impl Layer {
@@ -120,7 +129,7 @@ impl Layer {
             visible: true, locked: false,
             t_in: 0.0, t_out: dur,
             effects: Effects::default(),
-            children: Vec::new(), comp_id: 0,
+            children: Vec::new(), comp_id: 0, raster: None,
         }
     }
 
@@ -135,7 +144,7 @@ impl Layer {
             tracks: std::array::from_fn(|_| Track::default()),
             fill: Color32::from_rgb(80, 160, 255), stroke: Color32::WHITE, stroke_w: 2.0,
             visible: true, locked: false, t_in: 0.0, t_out: dur,
-            effects: Effects::default(), children: Vec::new(), comp_id: 0,
+            effects: Effects::default(), children: Vec::new(), comp_id: 0, raster: None,
         }
     }
 
