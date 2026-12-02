@@ -65,11 +65,11 @@ struct App {
 const PALETTE: [(u8,u8,u8); 6] = [(0,150,255),(255,90,40),(50,200,90),(250,195,30),(180,70,240),(240,50,110)];
 
 fn main() -> eframe::Result<()> {
-    eframe::run_native("Lumen", eframe::NativeOptions {
+    eframe::run_native("Lumine", eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1480.0, 900.0])
             .with_min_inner_size([1000.0, 600.0])
-            .with_title("Lumen — motion studio"),
+            .with_title("Lumine — motion studio"),
         multisampling: 4,
         ..Default::default()
     }, Box::new(|cc| { apply_theme(&cc.egui_ctx); Ok(Box::new(App::new())) }))
@@ -245,7 +245,7 @@ impl App {
     fn save_project(&mut self, _save_as: bool) {
         if let Some(path) = rfd::FileDialog::new()
             .set_file_name("project.lmn")
-            .add_filter("Lumen project", &["lmn","json"])
+            .add_filter("Lumine project", &["lmn","json"])
             .save_file()
         {
             match project::save(&self.scene, &path) {
@@ -257,7 +257,7 @@ impl App {
 
     fn load_project(&mut self) {
         if let Some(path) = rfd::FileDialog::new()
-            .add_filter("Lumen project", &["lmn","json"])
+            .add_filter("Lumine project", &["lmn","json"])
             .pick_file()
         {
             match project::load(&path) {
@@ -276,7 +276,7 @@ impl App {
             ui.painter().line_segment([r.left_bottom(),r.right_bottom()], Stroke::new(1.0,Color32::BLACK));
             ui.horizontal_centered(|ui| {
                 ui.add_space(14.0);
-                ui.label(RichText::new("LUMEN").size(20.0).strong().color(rgb(110,210,255)));
+                ui.label(RichText::new("LUMINE").size(20.0).strong().color(rgb(110,210,255)));
                 ui.add_space(14.0);
                 // Меню
                 ui.menu_button("Файл", |ui| {

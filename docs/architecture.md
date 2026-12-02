@@ -1,6 +1,6 @@
 # Architecture
 
-Lumen is a desktop application built with Rust and egui. The executable starts in `src/main.rs`; the remaining modules keep the scene model and supporting logic separate from the UI.
+Lumine is a desktop application built with Rust and egui. The executable starts in `src/main.rs`; the remaining modules keep the scene model and supporting logic separate from the UI.
 
 ## Modules
 
