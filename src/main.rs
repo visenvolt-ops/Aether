@@ -11,7 +11,7 @@ mod shapes;
 mod ui_kit;
 mod undo;
 
-use anim::{Ease, Keyframe};
+use anim::Ease;
 use eframe::egui::{
     self, pos2, vec2, Align, Align2, Color32, FontId, Frame, Key, Layout,
     Mesh, Painter, Pos2, Rect, RichText, Sense, Shape, Stroke, Ui, Vec2,
@@ -92,7 +92,6 @@ impl App {
             show_grid: true,
             multi_sel: Vec::new(),
         };
-        a.demo();
         a
     }
 
@@ -102,33 +101,6 @@ impl App {
         let (r,g,b) = PALETTE[self.next_color % PALETTE.len()];
         self.next_color += 1;
         rgb(r,g,b)
-    }
-
-    fn demo(&mut self) {
-        let dur = self.scene.duration;
-        let cs = self.scene.canvas_size;
-        let pr = &PRESETS[PRESETS.iter().position(|p| p.name=="Звезда 5").unwrap()];
-        let id = self.gen_id(); let c = self.col();
-        let mut l = Layer::new_shape(pr, "Звезда".into(), cs*0.5, c, dur, id);
-        l.base[P_Y] = 540.0;
-        l.tracks[P_X].keys = vec![Keyframe{t:0.0,v:420.0,ease:Ease::InOut},Keyframe{t:4.0,v:1500.0,ease:Ease::InOut}];
-        l.tracks[P_ROT].keys = vec![Keyframe{t:0.0,v:0.0,ease:Ease::Linear},Keyframe{t:4.0,v:360.0,ease:Ease::Linear}];
-        self.scene.layers.push(l);
-        let pr = &PRESETS[PRESETS.iter().position(|p| p.name=="Сердце").unwrap()];
-        let id = self.gen_id(); let c = self.col();
-        let mut l = Layer::new_shape(pr, "Сердце".into(), vec2(cs.x*0.5, 300.0), c, dur, id);
-        for p in [P_W,P_H] {
-            l.tracks[p].keys = vec![
-                Keyframe{t:0.0,v:240.0,ease:Ease::Out},Keyframe{t:0.6,v:340.0,ease:Ease::In},
-                Keyframe{t:1.2,v:240.0,ease:Ease::Out},Keyframe{t:1.8,v:340.0,ease:Ease::In},Keyframe{t:2.4,v:240.0,ease:Ease::Linear},
-            ];
-        }
-        self.scene.layers.push(l);
-        let pr = &PRESETS[PRESETS.iter().position(|p| p.name=="Шестерня 12").unwrap()];
-        let id = self.gen_id(); let c = self.col();
-        let mut l = Layer::new_shape(pr, "Шестерня".into(), vec2(cs.x*0.75, cs.y*0.7), c, dur, id);
-        l.tracks[P_ROT].keys = vec![Keyframe{t:0.0,v:0.0,ease:Ease::Linear},Keyframe{t:5.0,v:-360.0,ease:Ease::Linear}];
-        self.scene.layers.push(l);
     }
 
     fn layer(&self) -> Option<&Layer> { self.sel.and_then(|id| self.scene.layer_by_id(id)) }
