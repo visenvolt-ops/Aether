@@ -149,6 +149,15 @@ impl Layer {
     }
 
     pub fn rebuild_geo(&mut self) {
+        if self.raster.is_some() {
+            self.geo = Geometry {
+                verts: vec![vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,1.0)],
+                tris: vec![0,1,2,0,2,3],
+                outlines: vec![vec![vec2(-1.0,-1.0),vec2(1.0,-1.0),vec2(1.0,1.0),vec2(-1.0,1.0)]],
+                half: vec2(1.0,1.0),
+            };
+            return;
+        }
         match self.kind {
             LayerKind::Shape => { self.geo = shapes::build(self.gen, self.params); }
             LayerKind::NodePath => { self.geo = self.path.build(); }
