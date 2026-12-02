@@ -172,7 +172,7 @@ impl App {
 
 
     fn add_raster_layer(&mut self, width: u32, height: u32, rgba: Vec<u8>, name: String) {
-        if width == 0 || height == 0 || width > 8192 || height > 8192 || rgba.len() != (width as usize * height as usize * 4) {
+        if width == 0 || height == 0 || width > 8192 || height > 8192 || width as u64 * height as u64 > 32_000_000 || rgba.len() != (width as usize * height as usize * 4) {
             self.status = "Недопустимый размер изображения".into();
             return;
         }
@@ -277,6 +277,7 @@ impl App {
 
     fn undo_action(&mut self) {
         if let Some(s) = self.history.undo(&self.scene) {
+            self.textures.clear();
             self.scene = s;
             for l in self.scene.layers.iter_mut() { l.rebuild_geo(); }
             self.sel = None;
@@ -285,6 +286,7 @@ impl App {
 
     fn redo_action(&mut self) {
         if let Some(s) = self.history.redo(&self.scene) {
+            self.textures.clear();
             self.scene = s;
             for l in self.scene.layers.iter_mut() { l.rebuild_geo(); }
             self.sel = None;
@@ -310,7 +312,7 @@ impl App {
             .pick_file()
         {
             match project::load(&path) {
-                Ok(s) => { self.snapshot(); self.scene = s; self.sel = None; self.status = "Загружено".into(); }
+                Ok(s) => { self.snapshot(); self.textures.clear(); self.scene = s; self.sel = None; self.status = "Загружено".into(); }
                 Err(e) => { self.status = format!("Ошибка: {}",e); }
             }
         }
@@ -834,8 +836,8 @@ impl App {
                 if resp.dragged() {
                     if let (Some(id),Some(pp)) = (self.sel,ptr) {
                         if let Some(layer) = self.scene.layer_by_id_mut(id) {
+                            let xf = Xf::at(layer,self.time);
                             if let Some(img) = layer.raster.as_mut() {
-                                let xf = Xf::at(layer,self.time);
                                 let local = xf.to_local(to_canvas(pp));
                                 let px = ((local.x / xf.w + 0.5) * img.width as f32) as i32;
                                 let py = ((local.y / xf.h + 0.5) * img.height as f32) as i32;
